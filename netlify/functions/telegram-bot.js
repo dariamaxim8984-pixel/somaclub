@@ -297,7 +297,24 @@ exports.handler = async (event) => {
         : 'Спасибо, что делишься 🌿 Тело запоминает новое состояние, когда ты его называешь. До встречи завтра утром!', hide);
     }
   } else {
-    await say('Я бот клуба <b>СОМА УТРО</b> 🌿 Чтобы получить доступ, открой персональную ссылку из письма после оплаты. Нужна помощь — опиши, что случилось, мы ответим.');
+    // Человек написал обычный текст и не в «3 зарядках».
+    // Раньше здесь была только фраза про письмо после оплаты — без кнопки.
+    // Из-за неё люди искали письмо, хотя бесплатные зарядки открываются по start=free3.
+    let paidMember = false;
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/utro_members?telegram_user_id=eq.${fromId}&select=active,user_id&limit=1`, { headers: authHeaders });
+      const rows = await r.json();
+      const m = Array.isArray(rows) ? rows[0] : null;
+      paidMember = !!(m && m.active && m.user_id);
+    } catch (e) { console.error('[bot] paid lookup', e && e.message); }
+
+    if (paidMember) {
+      await say('Ты уже в клубе <b>СОМА УТРО</b> ✅ Если ссылка в группу не открывается — напиши сюда, пришлём вручную.');
+    } else {
+      await say('Я бот клуба <b>СОМА УТРО</b> 🌿\n\nБесплатные зарядки открываются по кнопке, не обычным текстом. Нажми ниже — первая придёт сразу.\n\nЕсли ты уже оплатил(а) клуб и не попал(а) внутрь — открой персональную ссылку из письма. Нет письма — напиши, что случилось, мы ответим.', {
+        reply_markup: { inline_keyboard: [[{ text: '3 зарядки бесплатно 🌿', url: 'https://t.me/soma_utro_bot?start=free3' }]] }
+      });
+    }
   }
   return { statusCode: 200, body: 'ok' };
 };
