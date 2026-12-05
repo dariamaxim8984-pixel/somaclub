@@ -41,11 +41,11 @@ const TEXTS = {
       '🌿 <b>Зарядка 3 — мягко войти в день</b>\n' +
       'Без спешки и зажатости. Это последняя из трёх 🤍'
   },
-  // Сразу после зарядки 3.
+  // Сразу после зарядки 3 — кнопка на оплату. После оплаты человек возвращается в этот же бот.
   liveInvite:
-    'Три зарядки позади. А теперь главное — попробуй, как это вживую.\n\n' +
-    'Каждое будничное утро в 7:00 по Москве мы с Дашей выходим в эфир в группе: движение, танец, дыхание, 15–20 минут. Рядом люди, которые встают вместе с тобой.\n\n' +
-    '🎁 Одно живое утро — бесплатно. Жми, и я пришлю ссылку в группу 👇',
+    'Три зарядки позади.\n\n' +
+    'Дальше в этом боте — по одной зарядке каждый будний день, в 7:00 по Москве. Суббота и воскресенье выходные.\n\n' +
+    'Жми кнопку и оплати. Потом открой ссылку из письма: по ней вернёшься сюда, и первая платная зарядка придёт сразу 👇',
   // Дожим (дни 4, 5, 7). Ответы людей уходят Даше как отзывы.
   follow: {
     4: 'Привет, это Максим 👋 Как тело после трёх зарядок?\n\n' +
@@ -168,7 +168,6 @@ async function drip(env) {
         sent++;
         if (next === 4) {
           await say(m.chat_id, TEXTS.follow[4], { keyboard: TEXTS.quickReplies, resize_keyboard: true, one_time_keyboard: true });
-          if (!hadTrial.has(id)) await say(m.chat_id, TEXTS.liveNudge, { inline_keyboard: [[TEXTS.liveButton]] });
         } else {
           await say(m.chat_id, TEXTS.follow[next], { inline_keyboard: [[TEXTS.button]] });
         }
@@ -178,9 +177,7 @@ async function drip(env) {
     }
     await sendPractice(TELEGRAM_BOT_TOKEN, m.chat_id, vids[next], TEXTS.day[next]);
     if (next === 3 && !inClub.has(id)) {
-      // Брал бесплатное утро раньше — сразу предлагаем клуб, иначе — живое утро.
-      if (hadTrial.has(id)) await say(m.chat_id, TEXTS.follow[5], { inline_keyboard: [[TEXTS.button]] });
-      else await say(m.chat_id, TEXTS.liveInvite, { inline_keyboard: [[TEXTS.liveButton]] });
+      await say(m.chat_id, TEXTS.liveInvite, { inline_keyboard: [[TEXTS.button]] });
     }
     await patch(m.telegram_user_id, next);
     sent++;

@@ -10,6 +10,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_KEY
 
 const free3 = require('./_free3');
+const charges = require('./_charges');
 
 async function tg(token, method, params) {
   try {
@@ -50,6 +51,13 @@ exports.handler = async (event) => {
   let update = {};
   try { update = JSON.parse(event.body || '{}'); } catch (e) { return { statusCode: 200, body: 'ok' }; }
 
+  // Служебный канал с архивом зарядок. Группу клуба это не трогает.
+  if (update.channel_post) {
+    try { await charges.ingestChannel(process.env, update.channel_post); }
+    catch (e) { console.error('[bot] charges ingest', e && e.message); }
+    return { statusCode: 200, body: 'ok' };
+  }
+
   const msg = update.message || update.edited_message;
 
   // Приём видео (от вас) для лид-магнита: бот возвращает file_id ролика,
@@ -84,6 +92,14 @@ exports.handler = async (event) => {
   const say = (t, extra) => tg(TELEGRAM_BOT_TOKEN, 'sendMessage', {
     chat_id: chatId, text: t, parse_mode: 'HTML', disable_web_page_preview: true, ...(extra || {})
   });
+
+  if (text.startsWith('/charges')) {
+    try {
+      const reply = await charges.command(process.env, { chatId, fromId, text });
+      if (reply) await say(reply);
+    } catch (e) { console.error('[bot] charges', e && e.message); }
+    return { statusCode: 200, body: 'ok' };
+  }
 
   // --- /start [token] ---
   if (text.startsWith('/start')) {
@@ -250,6 +266,8 @@ exports.handler = async (event) => {
     } else {
       await say('Оплата подтверждена ✅, но не удалось создать ссылку на группу. Напиши сюда — вышлем вручную в течение дня.');
     }
+    try { await charges.beginPaid(process.env, chatId, fromId); }
+    catch (e) { console.error('[bot] charges begin', e && e.message); }
     return { statusCode: 200, body: 'ok' };
   }
 
