@@ -164,7 +164,7 @@ async function startTelegramPolling() {
   let offset = 0;
   const loop = async () => {
     try {
-      const res = await tgApi('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'edited_message'] });
+      const res = await tgApi('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'edited_message', 'channel_post'] });
       if (res && res.ok && Array.isArray(res.result)) {
         for (const upd of res.result) {
           offset = upd.update_id + 1;
