@@ -81,29 +81,79 @@ async function lockChannel(env, id) {
 }
 
 async function listVideos(env) {
-  const rows = await sb(env, 'charge_videos?select=n,file_id,kind&order=n.asc&limit=200');
+  const rows = await sb(env, 'charge_videos?select=n,file_id,kind,chat_id,message_id&order=n.asc&limit=200');
   return Array.isArray(rows) ? rows : [];
 }
 
+function plain(s) {
+  return String(s || '').replace(/[<>&]/g, '');
+}
+
+// file_id с канала Telegram часто не принимает. Копия исходного поста канала
+// сохраняет тип файла. День очереди сдвигаем только если отправка удалась.
 async function sendOne(token, chatId, video, caption) {
-  const base = { chat_id: chatId, caption, parse_mode: 'HTML' };
-  const kind = video.kind;
-  const method = kind === 'animation' ? 'sendAnimation' : kind === 'document' ? 'sendDocument' : kind === 'video_note' ? 'sendVideoNote' : 'sendVideo';
-  const field = kind === 'animation' ? 'animation' : kind === 'document' ? 'document' : kind === 'video_note' ? 'video_note' : 'video';
-  const params = { ...base, [field]: video.file_id };
-  if (kind === 'video_note') delete params.caption;
-  let r = await tg(token, method, params);
-  if (r && r.ok) return r;
-  console.error('[charges] send', method, r && r.description);
-  if (method !== 'sendVideo') {
-    r = await tg(token, 'sendVideo', { ...base, video: video.file_id });
+  const errors = [];
+  const note = (method, r) => {
+    const d = (r && r.description) || 'нет ответа';
+    errors.push(method + ': ' + d);
+    console.error('[charges] send', method, d);
+  };
+
+  if (video.chat_id != null && video.message_id != null) {
+    let r = await tg(token, 'copyMessage', {
+      chat_id: chatId,
+      from_chat_id: video.chat_id,
+      message_id: video.message_id,
+      caption,
+      parse_mode: 'HTML'
+    });
     if (r && r.ok) return r;
+    note('copyMessage', r);
+    r = await tg(token, 'copyMessage', {
+      chat_id: chatId,
+      from_chat_id: video.chat_id,
+      message_id: video.message_id
+    });
+    if (r && r.ok) {
+      await tg(token, 'sendMessage', { chat_id: chatId, text: caption, parse_mode: 'HTML' });
+      return r;
+    }
+    note('copyMessage', r);
   }
-  return tg(token, 'sendMessage', {
+
+  const fileId = video.file_id && String(video.file_id).trim();
+  const kind = video.kind;
+  const all = [
+    ['sendVideo', 'video'],
+    ['sendDocument', 'document'],
+    ['sendAnimation', 'animation'],
+    ['sendVideoNote', 'video_note']
+  ];
+  const order = kind === 'animation' ? [all[2], all[0], all[1]]
+    : kind === 'document' ? [all[1], all[0], all[2]]
+    : kind === 'video_note' ? [all[3], all[0]]
+    : [all[0], all[1], all[2]];
+
+  if (fileId) {
+    for (const [method, field] of order) {
+      const params = { chat_id: chatId, [field]: fileId };
+      if (method !== 'sendVideoNote') {
+        params.caption = caption;
+        params.parse_mode = 'HTML';
+      }
+      const r = await tg(token, method, params);
+      if (r && r.ok) return r;
+      note(method, r);
+    }
+  }
+
+  const why = plain(errors[0] || 'неизвестная ошибка');
+  await tg(token, 'sendMessage', {
     chat_id: chatId,
-    text: caption + '\n\n(видео не открылось — перешли этот ролик боту ещё раз)',
+    text: caption + '\n\nВидео не открылось (' + why + ').',
     parse_mode: 'HTML'
   });
+  return { ok: false, description: errors.join(' | ') };
 }
 
 // Новое видео в служебном канале. Чужой канал и повтор того же ролика пропускаем.
@@ -148,6 +198,15 @@ async function startFor(env, chatId, fromId) {
   if (Array.isArray(existing) && existing[0] && existing[0].day_sent >= 1) {
     return `Уже идёт. Сегодняшняя была зарядка <b>${existing[0].day_sent}</b> из ${videos.length}. Следующая завтра в 7:00.\nСначала заново: /charges_restart`;
   }
+  const total = videos.length;
+  const mskNow = new Date(Date.now() + 3 * 3600 * 1000);
+  const weekday = mskNow.getUTCDay();
+  const nextLine = (weekday === 5 || weekday === 6 || weekday === 0)
+    ? 'Следующая — в понедельник в 7:00 по Москве.'
+    : 'Следующая — завтра в 7:00 по Москве. В субботу и воскресенье не присылаю.';
+  const cap = `🌿 <b>Зарядка 1 из ${total}</b>`;
+  const sent = await sendOne(env.TELEGRAM_BOT_TOKEN, chatId, videos[0], cap);
+  if (!sent || !sent.ok) return null;
   const H = headers(env.SUPABASE_SERVICE_KEY);
   const now = new Date().toISOString();
   await sb(env, 'charge_members', {
@@ -161,19 +220,11 @@ async function startFor(env, chatId, fromId) {
       last_sent_at: now
     })
   });
-  const total = videos.length;
-  const mskNow = new Date(Date.now() + 3 * 3600 * 1000);
-  const weekday = mskNow.getUTCDay();
-  const nextLine = (weekday === 5 || weekday === 6 || weekday === 0)
-    ? 'Следующая — в понедельник в 7:00 по Москве.'
-    : 'Следующая — завтра в 7:00 по Москве. В субботу и воскресенье не присылаю.';
   await tg(env.TELEGRAM_BOT_TOKEN, 'sendMessage', {
     chat_id: chatId,
-    text: `Платная очередь открыта. Зарядок: <b>${total}</b>.\nПервая — ниже. ${nextLine}`,
+    text: `Платная очередь открыта. Зарядок: <b>${total}</b>.\nПервая — выше. ${nextLine}`,
     parse_mode: 'HTML'
   });
-  const cap = `🌿 <b>Зарядка 1 из ${total}</b>`;
-  await sendOne(env.TELEGRAM_BOT_TOKEN, chatId, videos[0], cap);
   return null;
 }
 
@@ -263,7 +314,8 @@ async function drip(env) {
     }
     const video = videos[next - 1];
     if (!video) continue;
-    await sendOne(env.TELEGRAM_BOT_TOKEN, m.chat_id, video, `🌿 <b>Зарядка ${next} из ${total}</b>`);
+    const one = await sendOne(env.TELEGRAM_BOT_TOKEN, m.chat_id, video, `🌿 <b>Зарядка ${next} из ${total}</b>`);
+    if (!one || !one.ok) continue;
     await sb(env, 'charge_members?telegram_user_id=eq.' + m.telegram_user_id, {
       method: 'PATCH',
       body: JSON.stringify({ day_sent: next, last_sent_at: new Date().toISOString() })
