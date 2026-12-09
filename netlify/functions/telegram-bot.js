@@ -236,16 +236,7 @@ exports.handler = async (event) => {
       return { statusCode: 200, body: 'ok' };
     }
 
-    // Персональная одноразовая ссылка в группу.
-    let invite = null;
-    const res = await tg(TELEGRAM_BOT_TOKEN, 'createChatInviteLink', {
-      chat_id: UTRO_CHAT_ID,
-      member_limit: 1,
-      name: `utro ${order.order_id}`.slice(0, 32)
-    });
-    if (res && res.ok && res.result) invite = res.result.invite_link;
-
-    // Фиксируем/обновляем участника (upsert по telegram_user_id).
+    // Фиксируем участника. В группу не зовём: ссылка из письма сразу открывает первую практику.
     try {
       await fetch(`${SUPABASE_URL}/rest/v1/utro_members`, {
         method: 'POST',
@@ -262,15 +253,12 @@ exports.handler = async (event) => {
       });
     } catch (e) { console.error('[bot] member upsert error', e && e.message); }
 
-    if (invite) {
-      await say('Доступ открыт ✅\n\nТы в клубе <b>СОМА УТРО</b>. Эфиры — 5 дней в неделю в 7:00 по Москве.\n\nЖми кнопку, чтобы войти в закрытую группу 👇', {
-        reply_markup: { inline_keyboard: [[{ text: 'Войти в группу', url: invite }]] }
-      });
-    } else {
-      await say('Оплата подтверждена ✅, но не удалось создать ссылку на группу. Напиши сюда — вышлем вручную в течение дня.');
-    }
-    try { await charges.beginPaid(process.env, chatId, fromId); }
+    let started = false;
+    try { started = await charges.beginPaid(process.env, chatId, fromId); }
     catch (e) { console.error('[bot] charges begin', e && e.message); }
+    if (!started) {
+      await say('Первая практика уже в этом чате выше. Следующая — завтра в 7:00 по Москве, кроме субботы и воскресенья. Если видео нет — напиши сюда.');
+    }
     return { statusCode: 200, body: 'ok' };
   }
 
