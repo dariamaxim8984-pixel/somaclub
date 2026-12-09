@@ -491,6 +491,20 @@
   })();
 </script>
 <script>
+  // ?buy=1 — сразу к карточке оплаты (кнопка из бота). Хэш Telegram часто срезает.
+  (function(){
+    try{
+      var q=new URLSearchParams(location.search);
+      if(q.get('buy')!=='1') return;
+      var go=function(){
+        var t=document.getElementById('tariffs');
+        if(t){ t.scrollIntoView({behavior:'auto', block:'start'}); }
+      };
+      if(document.readyState!=='loading') setTimeout(go, 50);
+      else document.addEventListener('DOMContentLoaded', function(){ setTimeout(go, 50); });
+      window.addEventListener('load', go);
+    }catch(e){}
+  })();
   // Префилл промокода из ссылки (?promo=CODE) + прокрутка к блоку тарифа.
   (function(){
     try{
