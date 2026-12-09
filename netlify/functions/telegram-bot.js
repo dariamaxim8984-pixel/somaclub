@@ -12,6 +12,23 @@
 const free3 = require('./_free3');
 const charges = require('./_charges');
 
+// Меню внизу чата. Кнопка клавиатуры шлёт свой текст, ссылку сама не открывает.
+const MENU = {
+  free: '3 зарядки бесплатно',
+  pay: 'Сразу оплатить 1 490 ₽',
+  feedback: 'Обратная связь',
+  site: 'Сайт'
+};
+const menuKb = {
+  keyboard: [
+    [{ text: MENU.free }, { text: MENU.pay }],
+    [{ text: MENU.feedback }, { text: MENU.site }]
+  ],
+  resize_keyboard: true,
+  is_persistent: true
+};
+const feedbackWait = new Map();
+
 async function tg(token, method, params) {
   try {
     const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -207,11 +224,8 @@ exports.handler = async (event) => {
     }
 
     if (!token || token === 'pay') {
-      await say('Привет! Это СОМА УТРО 🌿\n\nДва пути.\n\nБесплатно: три зарядки, первая придёт сразу.\nИли сразу оплатить: 36 практик на два месяца, 1 490 ₽. После оплаты первая придёт сразу.\n\nЕсли уже оплатил(а) — открой ссылку из письма.', {
-        reply_markup: { inline_keyboard: [
-          [{ text: '3 зарядки бесплатно', url: 'https://t.me/soma_utro_bot?start=free3' }],
-          [{ text: 'Сразу оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1' }]
-        ] }
+      await say('Привет! Это СОМА УТРО 🌿\n\nМеню внизу.\n\nБесплатно: три зарядки, первая придёт сразу.\nИли сразу оплатить: 36 практик на два месяца, 1 490 ₽. После оплаты первая придёт сразу.\nОбратная связь — напиши сообщение, мы прочитаем.\nСайт — somaclub.ru.\n\nЕсли уже оплатил(а) — открой ссылку из письма.', {
+        reply_markup: menuKb
       });
       return { statusCode: 200, body: 'ok' };
     }
@@ -262,6 +276,45 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: 'ok' };
   }
 
+  // --- кнопки меню ---
+  if (text === MENU.free) {
+    feedbackWait.delete(String(fromId));
+    const isNew = await free3.enroll(process.env, chatId, fromId, username);
+    if (isNew && process.env.OWNER_CHAT_ID) {
+      await tg(TELEGRAM_BOT_TOKEN, 'sendMessage', {
+        chat_id: process.env.OWNER_CHAT_ID,
+        text: `🌿 Новый участник «3 зарядки»: ${username || fromId}`
+      });
+    }
+    return { statusCode: 200, body: 'ok' };
+  }
+  if (text === MENU.pay) {
+    feedbackWait.delete(String(fromId));
+    await say('36 практик на два месяца, 1 490 ₽. Кнопка откроет карточку оплаты.', {
+      reply_markup: { inline_keyboard: [[{ text: 'Оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1' }]] }
+    });
+    return { statusCode: 200, body: 'ok' };
+  }
+  if (text === MENU.site) {
+    feedbackWait.delete(String(fromId));
+    await say('СОМА КЛУБ.', {
+      reply_markup: { inline_keyboard: [[{ text: 'Открыть сайт', url: 'https://somaclub.ru/' }]] }
+    });
+    return { statusCode: 200, body: 'ok' };
+  }
+  if (text === MENU.feedback) {
+    feedbackWait.set(String(fromId), Date.now() + 30 * 60 * 1000);
+    await say('Напиши сообщение следующим. Мы с Дашей прочитаем.', { reply_markup: menuKb });
+    return { statusCode: 200, body: 'ok' };
+  }
+
+  const waitingFeedback = (() => {
+    const exp = feedbackWait.get(String(fromId));
+    if (!exp || exp < Date.now()) { feedbackWait.delete(String(fromId)); return false; }
+    feedbackWait.delete(String(fromId));
+    return true;
+  })();
+
   // --- любое другое сообщение: отзыв участника или обращение ---
   const OWNER_CHAT_ID = process.env.OWNER_CHAT_ID; // личка Даши (куда слать отзывы)
 
@@ -287,7 +340,7 @@ exports.handler = async (event) => {
   // пересылаем Даше в личку
   if (OWNER_CHAT_ID) {
     const who = username || ('id ' + fromId);
-    const tag = isFree3 ? '🌿 Отзыв (3 зарядки)' : '✉️ Сообщение боту';
+    const tag = waitingFeedback ? '✉️ Обратная связь' : (isFree3 ? '🌿 Отзыв (3 зарядки)' : '✉️ Сообщение боту');
     await tg(TELEGRAM_BOT_TOKEN, 'sendMessage', {
       chat_id: OWNER_CHAT_ID,
       text: `${tag}\nОт: ${who}\n\n${text}`,
@@ -296,14 +349,16 @@ exports.handler = async (event) => {
   }
 
   // тёплый ответ человеку
-  if (isFree3) {
-    const hide = { reply_markup: { remove_keyboard: true } }; // убираем кнопки быстрых ответов дня 4
+  if (waitingFeedback) {
+    await say('Спасибо, передали 🌿', { reply_markup: menuKb });
+  } else if (isFree3) {
+    const keep = { reply_markup: menuKb };
     if (/не успел/i.test(text)) {
-      await say('Ничего страшного 🌿 Все зарядки остаются в этом чате выше — сделай любую завтра утром, до телефона и кофе. Расскажешь, как прошло?', hide);
+      await say('Ничего страшного 🌿 Все зарядки остаются в этом чате выше — сделай любую завтра утром, до телефона и кофе. Расскажешь, как прошло?', keep);
     } else {
       await say(free3Day >= 3
         ? 'Спасибо, что делишься 🌿 Мы с Дашей читаем каждое сообщение — это для нас очень ценно.'
-        : 'Спасибо, что делишься 🌿 Тело запоминает новое состояние, когда ты его называешь. До встречи завтра утром!', hide);
+        : 'Спасибо, что делишься 🌿 Тело запоминает новое состояние, когда ты его называешь. До встречи завтра утром!', keep);
     }
   } else {
     // Человек написал обычный текст и не в «3 зарядках».
@@ -318,13 +373,10 @@ exports.handler = async (event) => {
     } catch (e) { console.error('[bot] paid lookup', e && e.message); }
 
     if (paidMember) {
-      await say('Ты уже в клубе <b>СОМА УТРО</b> ✅ Если ссылка в группу не открывается — напиши сюда, пришлём вручную.');
+      await say('Ты уже в клубе <b>СОМА УТРО</b> ✅ Если ссылка в группу не открывается — напиши сюда, пришлём вручную.', { reply_markup: menuKb });
     } else {
-      await say('Два пути 🌿\n\nТри зарядки бесплатно — первая придёт сразу.\nИли сразу оплатить 36 практик на два месяца, 1 490 ₽.\n\nЕсли уже оплатил(а) и не попал(а) внутрь — открой ссылку из письма. Нет письма — напиши, что случилось.', {
-        reply_markup: { inline_keyboard: [
-          [{ text: '3 зарядки бесплатно', url: 'https://t.me/soma_utro_bot?start=free3' }],
-          [{ text: 'Сразу оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1' }]
-        ] }
+      await say('Меню внизу 🌿\n\nТри зарядки бесплатно — первая придёт сразу.\nИли сразу оплатить 36 практик на два месяца, 1 490 ₽.\nОбратная связь — напиши сообщение.\nСайт — somaclub.ru.\n\nЕсли уже оплатил(а) и не попал(а) внутрь — открой ссылку из письма.', {
+        reply_markup: menuKb
       });
     }
   }
