@@ -119,9 +119,9 @@ function httpsPostJson(urlStr, payload, agent) {
 
 // Цены задаются ТОЛЬКО на сервере (в копейках), чтобы их нельзя было подменить.
 const TARIFFS = {
-  solo:          { amount: 1000000, title: 'SOMA CLUB — Поток 1, тариф «Самостоятельно» (30 дней)' },
+  solo:          { amount: 390000, title: 'SOMA CLUB — Поток 1, тариф «Самостоятельно» (30 дней)' },
   guided:        { amount: 3000000, title: 'SOMA CLUB — Поток 1, тариф «С сопровождением» (30 дней)' },
-  potok2_solo:   { amount: 1000000, title: 'SOMA CLUB — Поток 2, тариф «Самостоятельно» (30 дней)' },
+  potok2_solo:   { amount: 390000, title: 'SOMA CLUB — Поток 2, тариф «Самостоятельно» (30 дней)' },
   potok2_guided: { amount: 3000000, title: 'SOMA CLUB — Поток 2, тариф «С сопровождением» (30 дней)' },
   utro:          { amount: 149000,  title: 'СОМА УТРО — 36 практик, два месяца' }
 };

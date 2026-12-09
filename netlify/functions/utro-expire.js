@@ -38,7 +38,7 @@ exports.handler = async () => {
   };
   const now = Date.now();
   const REMIND_MS = 3 * 24 * 60 * 60 * 1000;
-  const renewKb = { inline_keyboard: [[{ text: 'Продлить доступ', url: `${SITE}/utro.html` }]] };
+  const renewKb = { inline_keyboard: [[{ text: 'Продлить доступ', url: `${SITE}/utro.html?buy=1#tariffs` }]] };
 
   // Все активные участники.
   let members = [];

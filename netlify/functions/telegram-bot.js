@@ -148,8 +148,8 @@ exports.handler = async (event) => {
       const trialActive = trialEnd && trialEnd.getTime() > now;
 
       if (!paidMember && trialEnd && !trialActive) {
-        await say('Бесплатное живое утро у тебя уже было 🌿\n\nЧтобы вернуться в утренние эфиры — продли доступ: 1490 ₽ в месяц, 5 живых утр в неделю в 7:00 по Москве.', {
-          reply_markup: { inline_keyboard: [[{ text: 'Продолжить в клубе', url: `${SITE}/utro.html` }]] }
+        await say('Бесплатное живое утро у тебя уже было 🌿\n\nДальше — 36 практик на два месяца, 1 490 ₽. Кнопка откроет карточку оплаты.', {
+          reply_markup: { inline_keyboard: [[{ text: 'Сразу оплатить 1 490 ₽', url: `${SITE}/utro.html?buy=1#tariffs` }]] }
         });
         return { statusCode: 200, body: 'ok' };
       }
@@ -206,9 +206,12 @@ exports.handler = async (event) => {
       return { statusCode: 200, body: 'ok' };
     }
 
-    if (!token) {
-      await say('Привет! Это бот клуба <b>СОМА УТРО</b> 🌿\n\nЖивые утренние эфиры 5 дней в неделю в 7:00 по Москве. Начни с трёх бесплатных зарядок — по одной в день, 10–15 минут 👇\n\nЕсли ты уже оплатил(а) — открой персональную ссылку из письма; нет ссылки — напиши сюда, поможем.', {
-        reply_markup: { inline_keyboard: [[{ text: '3 зарядки бесплатно 🌿', url: 'https://t.me/soma_utro_bot?start=free3' }]] }
+    if (!token || token === 'pay') {
+      await say('Привет! Это СОМА УТРО 🌿\n\nДва пути.\n\nБесплатно: три зарядки, первая придёт сразу.\nИли сразу оплатить: 36 практик на два месяца, 1 490 ₽. После оплаты первая придёт сразу.\n\nЕсли уже оплатил(а) — открой ссылку из письма.', {
+        reply_markup: { inline_keyboard: [
+          [{ text: '3 зарядки бесплатно', url: 'https://t.me/soma_utro_bot?start=free3' }],
+          [{ text: 'Сразу оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1#tariffs' }]
+        ] }
       });
       return { statusCode: 200, body: 'ok' };
     }
@@ -329,8 +332,11 @@ exports.handler = async (event) => {
     if (paidMember) {
       await say('Ты уже в клубе <b>СОМА УТРО</b> ✅ Если ссылка в группу не открывается — напиши сюда, пришлём вручную.');
     } else {
-      await say('Я бот клуба <b>СОМА УТРО</b> 🌿\n\nБесплатные зарядки открываются по кнопке, не обычным текстом. Нажми ниже — первая придёт сразу.\n\nЕсли ты уже оплатил(а) клуб и не попал(а) внутрь — открой персональную ссылку из письма. Нет письма — напиши, что случилось, мы ответим.', {
-        reply_markup: { inline_keyboard: [[{ text: '3 зарядки бесплатно 🌿', url: 'https://t.me/soma_utro_bot?start=free3' }]] }
+      await say('Два пути 🌿\n\nТри зарядки бесплатно — первая придёт сразу.\nИли сразу оплатить 36 практик на два месяца, 1 490 ₽.\n\nЕсли уже оплатил(а) и не попал(а) внутрь — открой ссылку из письма. Нет письма — напиши, что случилось.', {
+        reply_markup: { inline_keyboard: [
+          [{ text: '3 зарядки бесплатно', url: 'https://t.me/soma_utro_bot?start=free3' }],
+          [{ text: 'Сразу оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1#tariffs' }]
+        ] }
       });
     }
   }

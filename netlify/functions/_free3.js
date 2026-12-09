@@ -58,7 +58,7 @@ const TEXTS = {
   },
   liveNudge: 'Если ещё не был(а) на живом утре — оно ждёт тебя 👇',
   liveButton: { text: 'Хочу живое утро 🌿', url: `${BOT}?start=live1` },
-  button: { text: 'Вступить в клуб СОМА УТРО 🌿', url: 'https://somaclub.ru/utro.html' },
+  button: { text: '36 практик за 1490 🌿', url: 'https://somaclub.ru/utro.html?buy=1#tariffs' },
   // Быстрые ответы на день 4: нажатие приходит боту обычным текстом и сохраняется как отзыв.
   quickReplies: [['🌿 Легче', '😌 Спокойнее'], ['🤷 Так же', '⏳ Не успел(а)']]
 };
