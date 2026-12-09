@@ -149,7 +149,7 @@ exports.handler = async (event) => {
 
       if (!paidMember && trialEnd && !trialActive) {
         await say('Бесплатное живое утро у тебя уже было 🌿\n\nДальше — 36 практик на два месяца, 1 490 ₽. Кнопка откроет карточку оплаты.', {
-          reply_markup: { inline_keyboard: [[{ text: 'Сразу оплатить 1 490 ₽', url: `${SITE}/utro.html?buy=1#tariffs` }]] }
+          reply_markup: { inline_keyboard: [[{ text: 'Сразу оплатить 1 490 ₽', url: `${SITE}/utro.html?buy=1` }]] }
         });
         return { statusCode: 200, body: 'ok' };
       }
@@ -210,7 +210,7 @@ exports.handler = async (event) => {
       await say('Привет! Это СОМА УТРО 🌿\n\nДва пути.\n\nБесплатно: три зарядки, первая придёт сразу.\nИли сразу оплатить: 36 практик на два месяца, 1 490 ₽. После оплаты первая придёт сразу.\n\nЕсли уже оплатил(а) — открой ссылку из письма.', {
         reply_markup: { inline_keyboard: [
           [{ text: '3 зарядки бесплатно', url: 'https://t.me/soma_utro_bot?start=free3' }],
-          [{ text: 'Сразу оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1#tariffs' }]
+          [{ text: 'Сразу оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1' }]
         ] }
       });
       return { statusCode: 200, body: 'ok' };
@@ -323,7 +323,7 @@ exports.handler = async (event) => {
       await say('Два пути 🌿\n\nТри зарядки бесплатно — первая придёт сразу.\nИли сразу оплатить 36 практик на два месяца, 1 490 ₽.\n\nЕсли уже оплатил(а) и не попал(а) внутрь — открой ссылку из письма. Нет письма — напиши, что случилось.', {
         reply_markup: { inline_keyboard: [
           [{ text: '3 зарядки бесплатно', url: 'https://t.me/soma_utro_bot?start=free3' }],
-          [{ text: 'Сразу оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1#tariffs' }]
+          [{ text: 'Сразу оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1' }]
         ] }
       });
     }
