@@ -13,9 +13,11 @@ const free3 = require('./_free3');
 const charges = require('./_charges');
 
 // Меню внизу чата. Кнопка клавиатуры шлёт свой текст, ссылку сама не открывает.
+const PAY_URL = 'https://somaclub.ru/utro.html?buy=1';
+const SITE_URL = 'https://somaclub.ru/';
 const MENU = {
   free: '3 зарядки бесплатно',
-  pay: 'Сразу оплатить 1 490 ₽',
+  pay: 'Сразу оплатить 1490',
   feedback: 'Обратная связь',
   site: 'Сайт'
 };
@@ -28,6 +30,10 @@ const menuKb = {
   is_persistent: true
 };
 const feedbackWait = new Map();
+
+function wantsPay(t) {
+  return /^сразу оплатить/i.test(String(t || '').replace(/\s+/g, ' ').trim());
+}
 
 async function tg(token, method, params) {
   try {
@@ -109,6 +115,14 @@ exports.handler = async (event) => {
   const say = (t, extra) => tg(TELEGRAM_BOT_TOKEN, 'sendMessage', {
     chat_id: chatId, text: t, parse_mode: 'HTML', disable_web_page_preview: true, ...(extra || {})
   });
+  // Ссылка в тексте, не только в кнопке: если Telegram отвергнет кнопку, сообщение всё равно дойдёт.
+  const sayPayLink = async (lead) => {
+    const text = (lead ? lead + '\n\n' : '') + '36 практик на два месяца, 1 490 ₽.\n\n' + PAY_URL;
+    const res = await say(text, {
+      reply_markup: { inline_keyboard: [[{ text: 'Открыть оплату', url: PAY_URL }]] }
+    });
+    if (!res || !res.ok) await say(text, { reply_markup: menuKb });
+  };
 
   if (text.startsWith('/charges')) {
     try {
@@ -151,7 +165,6 @@ exports.handler = async (event) => {
     }
 
     if (token === 'live1') {
-      const SITE = 'https://somaclub.ru';
       let m = null;
       try {
         const r = await fetch(`${SUPABASE_URL}/rest/v1/utro_members?telegram_user_id=eq.${fromId}&select=telegram_user_id,active,trial_until,user_id&limit=1`, { headers: authHeaders });
@@ -165,9 +178,7 @@ exports.handler = async (event) => {
       const trialActive = trialEnd && trialEnd.getTime() > now;
 
       if (!paidMember && trialEnd && !trialActive) {
-        await say('Бесплатное живое утро у тебя уже было 🌿\n\nДальше — 36 практик на два месяца, 1 490 ₽. Кнопка откроет карточку оплаты.', {
-          reply_markup: { inline_keyboard: [[{ text: 'Сразу оплатить 1 490 ₽', url: `${SITE}/utro.html?buy=1` }]] }
-        });
+        await sayPayLink('Бесплатное живое утро у тебя уже было 🌿');
         return { statusCode: 200, body: 'ok' };
       }
 
@@ -288,18 +299,18 @@ exports.handler = async (event) => {
     }
     return { statusCode: 200, body: 'ok' };
   }
-  if (text === MENU.pay) {
+  if (wantsPay(text)) {
     feedbackWait.delete(String(fromId));
-    await say('36 практик на два месяца, 1 490 ₽. Кнопка откроет карточку оплаты.', {
-      reply_markup: { inline_keyboard: [[{ text: 'Оплатить 1 490 ₽', url: 'https://somaclub.ru/utro.html?buy=1' }]] }
-    });
+    await sayPayLink();
     return { statusCode: 200, body: 'ok' };
   }
   if (text === MENU.site) {
     feedbackWait.delete(String(fromId));
-    await say('СОМА КЛУБ.', {
-      reply_markup: { inline_keyboard: [[{ text: 'Открыть сайт', url: 'https://somaclub.ru/' }]] }
+    const siteText = 'СОМА КЛУБ.\n\n' + SITE_URL;
+    const res = await say(siteText, {
+      reply_markup: { inline_keyboard: [[{ text: 'Открыть сайт', url: SITE_URL }]] }
     });
+    if (!res || !res.ok) await say(siteText, { reply_markup: menuKb });
     return { statusCode: 200, body: 'ok' };
   }
   if (text === MENU.feedback) {
